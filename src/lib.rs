@@ -1,3 +1,8 @@
+// Make the crate's own name resolvable as `bevy_wgsl_rs` from within itself,
+// so that proc-macros expanded here (which emit `::bevy_wgsl_rs::...` paths)
+// resolve correctly in our own tests.
+extern crate self as bevy_wgsl_rs;
+
 use bevy::app::App;
 use bevy::asset::io::embedded::{EmbeddedAssetRegistry, GetAssetServer};
 use bevy::asset::{AssetPath, Handle};
@@ -29,20 +34,6 @@ pub fn embed_wgsl_rs_shader_impl<'a>(
 
 pub fn load_wgsl_rs_shader_impl<'a>(app: &mut App, module_path: &str) -> Handle<Shader> {
     app.get_asset_server().load(wgsl_shader_path(module_path))
-}
-
-#[macro_export]
-macro_rules! embed_wgsl_rs_shader {
-    ($app: expr, $module: path) => {
-        $crate::embed_wgsl_rs_shader_impl($app, &$module::MODULE_PATH, &$module::WGSL_MODULE)
-    };
-}
-
-#[macro_export]
-macro_rules! load_wgsl_rs_shader {
-    ($app: expr, $module: path) => {
-        $crate::load_wgsl_rs_shader_impl($app, &$module::MODULE_PATH)
-    };
 }
 
 #[cfg(test)]
