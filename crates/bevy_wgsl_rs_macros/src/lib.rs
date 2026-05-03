@@ -1,6 +1,7 @@
 use proc_macro::TokenStream;
 use quote::ToTokens;
 use syn::ItemMod;
+use syn::parse::{Parse, ParseStream};
 use syn::spanned::Spanned;
 
 #[proc_macro_attribute]
@@ -23,4 +24,49 @@ pub fn bevy_wgsl(_attr: TokenStream, input: TokenStream) -> TokenStream {
         syn::parse::Parser::parse2(syn::Attribute::parse_outer, attr_tokens).unwrap();
     ast.attrs.extend(parsed_attrs);
     ast.to_token_stream().into()
+}
+
+// Args for both `embed_wgsl_rs_shader!` and `load_wgsl_rs_shader!`. Reused for
+// simplicity since both macros currently take the same shape (an app expr +
+// a module path). If the two macros diverge in the future, split this into
+// dedicated `EmbedArgs` / `LoadArgs` structs.
+struct EmbedArgs {
+    app: syn::Expr,
+    module: syn::Path,
+}
+
+impl Parse for EmbedArgs {
+    fn parse(input: ParseStream) -> syn::Result<Self> {
+        let app = input.parse()?;
+        input.parse::<syn::Token![,]>()?;
+        let module = input.parse()?;
+        // Allow an optional trailing comma.
+        let _: Option<syn::Token![,]> = input.parse()?;
+        Ok(Self { app, module })
+    }
+}
+
+#[proc_macro]
+pub fn embed_wgsl_rs_shader(input: TokenStream) -> TokenStream {
+    let EmbedArgs { app, module } = syn::parse_macro_input!(input as EmbedArgs);
+    quote::quote! {
+        ::bevy_wgsl_rs::embed_wgsl_rs_shader_impl(
+            #app,
+            &#module::MODULE_PATH,
+            &#module::WGSL_MODULE,
+        )
+    }
+    .into()
+}
+
+#[proc_macro]
+pub fn load_wgsl_rs_shader(input: TokenStream) -> TokenStream {
+    let EmbedArgs { app, module } = syn::parse_macro_input!(input as EmbedArgs);
+    quote::quote! {
+        ::bevy_wgsl_rs::load_wgsl_rs_shader_impl(
+            #app,
+            &#module::MODULE_PATH,
+        )
+    }
+    .into()
 }
